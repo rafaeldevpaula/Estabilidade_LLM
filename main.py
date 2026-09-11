@@ -1,7 +1,7 @@
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 
-caminho_modelo = "olmo_dolma_80m" 
+caminho_modelo = "olmo_dolma_1b"
 
 print("Carregando o modelo e o tokenizador...")
 tokenizer = AutoTokenizer.from_pretrained(caminho_modelo, trust_remote_code=True)
@@ -13,11 +13,12 @@ inputs = tokenizer(prompt, return_tensors="pt")
 print("Gerando texto...")
 outputs = model.generate(
     **inputs,
-    max_new_tokens=5,
+    max_new_tokens=8,
     do_sample=False,
-    pad_token_id=tokenizer.eos_token_id,
+    pad_token_id=tokenizer.pad_token_id,
 )
 
-resultado = tokenizer.decode(outputs[0], skip_special_tokens=True)
+novos_tokens = outputs[0, inputs["input_ids"].shape[1]:]
+resultado = tokenizer.decode(novos_tokens, skip_special_tokens=True)
 print("\n--- Resultado ---")
 print(resultado)

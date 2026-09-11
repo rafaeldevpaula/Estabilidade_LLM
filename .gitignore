@@ -4,7 +4,6 @@
 dolma/
 dolma_data/
 dolma_tokens/
-*.txt
 
 olmo_*/
 *.safetensors

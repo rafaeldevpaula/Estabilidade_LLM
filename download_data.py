@@ -1,4 +1,6 @@
 import os
+import json
+from datetime import datetime
 from dotenv import load_dotenv
 from datasets import load_dataset
 from transformers import AutoTokenizer
@@ -12,8 +14,17 @@ if not HF_TOKEN:
 REPO_ID = "allenai/dolma"
 VERSION = "v1_6-sample"
 TARGET_TOKENS = 80_000_000
-OUTPUT_FILE = "dolma_80m.txt"
+OUTPUT_DIR = "dolma_tokens"
+MANIFEST_FILE = os.path.join(OUTPUT_DIR, "urls_usadas.json")
 TOKENIZER_ID = "allenai/OLMo-1B-hf"
+
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+if os.path.exists(MANIFEST_FILE):
+    with open(MANIFEST_FILE, "r", encoding="utf-8") as manifest:
+        used_urls = set(json.load(manifest))
+else:
+    used_urls = set()
 
 print("Carregando tokenizador...")
 tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_ID, token=HF_TOKEN)
@@ -28,13 +39,22 @@ url_list_file = hf_hub_download(
 with open(url_list_file, "r", encoding="utf-8") as f:
     urls = [line.strip() for line in f if line.strip()]
 
-print(f"Iniciando download de {TARGET_TOKENS:,} tokens a partir de {len(urls)} arquivos...")
+new_urls = [url for url in urls if url not in used_urls]
+if not new_urls:
+    raise RuntimeError("Não há mais arquivos novos disponíveis nessa lista de URLs.")
+
+output_file = os.path.join(
+    OUTPUT_DIR,
+    f"dolma_80m_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.txt",
+)
+
+print(f"Iniciando download de {TARGET_TOKENS:,} tokens a partir de {len(new_urls)} arquivos ainda não usados...")
 
 current_tokens = 0
 documents = 0
 
-with open(OUTPUT_FILE, "w", encoding="utf-8") as output:
-    for idx, url in enumerate(urls, start=1):
+with open(output_file, "w", encoding="utf-8") as output:
+    for idx, url in enumerate(new_urls, start=1):
         if current_tokens >= TARGET_TOKENS:
             break
 
@@ -69,4 +89,8 @@ with open(OUTPUT_FILE, "w", encoding="utf-8") as output:
             if documents % 1000 == 0:
                 print(f"Progresso: {current_tokens:,}/{TARGET_TOKENS:,} tokens ({(current_tokens/TARGET_TOKENS)*100:.1f}%)")
 
-print(f"\nConcluído! {current_tokens:,} tokens salvos em '{OUTPUT_FILE}' ({documents:,} documentos).")
+        used_urls.add(url)
+        with open(MANIFEST_FILE, "w", encoding="utf-8") as manifest:
+            json.dump(sorted(used_urls), manifest, ensure_ascii=False, indent=2)
+
+print(f"\nConcluído! {current_tokens:,} tokens salvos em '{output_file}' ({documents:,} documentos).")

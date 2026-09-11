@@ -1,5 +1,7 @@
 import os
 import random
+import glob
+import json
 import numpy as np
 import torch
 
@@ -16,9 +18,16 @@ from transformers import (
 
 # Configurações do experimento
 MODEL_ID = "allenai/OLMo-1B-hf"
-DATA_FILE = "dolma_tokens/dolma_80m_final.txt"
-OUTPUT_DIR = "./olmo_dolma_80m"
-FINAL_DIR = "./olmo_dolma_80m"
+DATA_DIR = "dolma_tokens"
+OUTPUT_DIR = "./olmo_dolma_1b"
+INITIAL_MODEL_DIR = "./olmo_dolma_80m"
+STATE_FILE = os.path.join(OUTPUT_DIR, "treinamento_estado.json")
+TARGET_TOKENS = 1_000_000_000
+BATCH_TOKENS = 80_000_000
+INITIAL_TRAINED_FILES = {
+    "dolma_80m_final.txt",
+    "dolma_80m_20260910_150839_146361.txt",
+}
 BLOCK_SIZE = 512
 SEED = 42
 
@@ -47,16 +56,48 @@ config.num_attention_heads = 10
 if hasattr(config, "num_key_value_heads"):
     config.num_key_value_heads = 10
 
-# Inicialização do modelo do zero
-model = AutoModelForCausalLM.from_config(config)
+# O modelo antigo e usado apenas na primeira execucao para migrar o treinamento.
+if os.path.exists(os.path.join(OUTPUT_DIR, "config.json")):
+    model = AutoModelForCausalLM.from_pretrained(OUTPUT_DIR)
+    print(f"Continuando o treinamento a partir de: {OUTPUT_DIR}")
+elif os.path.exists(os.path.join(INITIAL_MODEL_DIR, "config.json")):
+    model = AutoModelForCausalLM.from_pretrained(INITIAL_MODEL_DIR)
+    print(f"Migrando o modelo inicial de: {INITIAL_MODEL_DIR}")
+else:
+    model = AutoModelForCausalLM.from_config(config)
+    print("Inicializando o modelo do zero.")
 if hasattr(model.config, "use_cache"):
     model.config.use_cache = False
 
 print(f"Modelo criado com {model.num_parameters():,} parâmetros.")
 
-# Processamento do Dataset
-if not os.path.exists(DATA_FILE):
-    raise FileNotFoundError(f"Arquivo não encontrado: {DATA_FILE}")
+# Processamento de um lote ainda não treinado
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+if os.path.exists(STATE_FILE):
+    with open(STATE_FILE, "r", encoding="utf-8") as state_file:
+        training_state = json.load(state_file)
+else:
+    training_state = {
+        "trained_files": sorted(INITIAL_TRAINED_FILES),
+        "trained_tokens": BATCH_TOKENS,
+    }
+
+data_files = sorted(glob.glob(os.path.join(DATA_DIR, "dolma_80m_*.txt")))
+trained_files = set(os.path.basename(file) for file in training_state["trained_files"])
+pending_files = [
+    file for file in data_files if os.path.basename(file) not in trained_files
+]
+
+if training_state["trained_tokens"] >= TARGET_TOKENS:
+    raise RuntimeError("A meta de 1 bilhao de tokens ja foi atingida.")
+if not pending_files:
+    raise FileNotFoundError(
+        f"Nenhum lote novo encontrado em {DATA_DIR}. Execute download_data.py primeiro."
+    )
+
+DATA_FILE = pending_files[0]
+print(f"Treinando lote: {DATA_FILE}")
+print(f"Progresso estimado: {training_state['trained_tokens']:,}/{TARGET_TOKENS:,} tokens")
 
 dataset = load_dataset("text", data_files=DATA_FILE, split="train")
 
@@ -116,12 +157,16 @@ trainer = Trainer(
 print("Iniciando treinamento...")
 train_result = trainer.train()
 
-# Salvando artefatos
-os.makedirs(FINAL_DIR, exist_ok=True)
-trainer.save_model(FINAL_DIR)
-tokenizer.save_pretrained(FINAL_DIR)
+# Salvando artefatos e marcando o lote como concluido
+trainer.save_model(OUTPUT_DIR)
+tokenizer.save_pretrained(OUTPUT_DIR)
 
-config_file = os.path.join(FINAL_DIR, "experiment_config.txt")
+training_state["trained_files"].append(os.path.basename(DATA_FILE))
+training_state["trained_tokens"] += BATCH_TOKENS
+with open(STATE_FILE, "w", encoding="utf-8") as state_file:
+    json.dump(training_state, state_file, ensure_ascii=False, indent=2)
+
+config_file = os.path.join(OUTPUT_DIR, "experiment_config.txt")
 with open(config_file, "w", encoding="utf-8") as f:
     f.write(f"Model ID: {MODEL_ID}\n")
     f.write(f"Seed: {SEED}\n")
@@ -130,7 +175,10 @@ with open(config_file, "w", encoding="utf-8") as f:
     f.write(f"Layers: {config.num_hidden_layers}\n")
     f.write(f"Attention heads: {config.num_attention_heads}\n")
     f.write(f"Block size: {BLOCK_SIZE}\n")
-    f.write("Epochs: 1\nLearning rate: 3e-4\nWeight decay: 0.1\n")
+    f.write(f"Batch tokens: {BATCH_TOKENS:,}\n")
+    f.write(f"Trained tokens: {training_state['trained_tokens']:,}\n")
+    f.write("Epochs per batch: 1\nLearning rate: 3e-4\nWeight decay: 0.1\n")
     f.write("Batch size: 1\nGradient accumulation: 8\nInitialization: random\n")
 
-print(f"Treinamento concluído. Modelo salvo em: {FINAL_DIR}")
+print(f"Treinamento concluído. Modelo salvo em: {OUTPUT_DIR}")
+print(f"Tokens treinados: {training_state['trained_tokens']:,}/{TARGET_TOKENS:,}")

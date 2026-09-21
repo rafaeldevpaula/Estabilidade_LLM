@@ -7,14 +7,16 @@ print("Carregando o modelo e o tokenizador...")
 tokenizer = AutoTokenizer.from_pretrained(caminho_modelo, trust_remote_code=True)
 model = AutoModelForCausalLM.from_pretrained(caminho_modelo, trust_remote_code=True)
 
-prompt = "Question: What is the capital of France?\nAnswer:"
+prompt = "The capital of France is"
 inputs = tokenizer(prompt, return_tensors="pt")
 
 print("Gerando texto...")
 outputs = model.generate(
     **inputs,
-    max_new_tokens=8,
+    max_new_tokens=32,
     do_sample=False,
+    repetition_penalty=1.2,
+    no_repeat_ngram_size=3,
     pad_token_id=tokenizer.pad_token_id,
 )
 

@@ -19,7 +19,7 @@ from transformers import (
 # Configurações do experimento
 MODEL_ID = "allenai/OLMo-1B-hf"
 DATA_DIR = "dolma_tokens"
-OUTPUT_DIR = "./olmo_dolma_1b"
+OUTPUT_DIR = "./olmo_dolma_480m"
 INITIAL_MODEL_DIR = "./olmo_dolma_80m"
 STATE_FILE = os.path.join(OUTPUT_DIR, "treinamento_estado.json")
 TARGET_TOKENS = 1_000_000_000

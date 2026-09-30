@@ -1,7 +1,7 @@
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import torch
 
-caminho_modelo = "olmo_dolma_1b"
+caminho_modelo = "olmo_dolma_480m"
 
 print("Carregando o modelo e o tokenizador...")
 tokenizer = AutoTokenizer.from_pretrained(caminho_modelo, trust_remote_code=True)

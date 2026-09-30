@@ -1,11 +1,12 @@
 import argparse
+import json
 from pathlib import Path
 
 from transformers import AutoTokenizer
 
 
 def resolver_modelo(modelo: str | None) -> str:
-    modelo_padrao = "./olmo_dolma_1b"
+    modelo_padrao = "./olmo_dolma_480m"
 
     if modelo:
         candidato = modelo
@@ -45,6 +46,17 @@ def contar_tokens_em_arquivo(tokenizer, caminho: Path) -> tuple[int, int, int]:
     return total_tokens, linhas_processadas, linhas_vazias
 
 
+def ler_tokens_registrados(modelo: Path) -> int | None:
+    caminho_estado = modelo / "treinamento_estado.json"
+    if not caminho_estado.exists():
+        return None
+
+    with caminho_estado.open("r", encoding="utf-8") as arquivo:
+        estado = json.load(arquivo)
+
+    return estado.get("trained_tokens")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Conta tokens em arquivos de texto usando o tokenizer do modelo do projeto."
@@ -62,8 +74,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--model",
-        default="./olmo_dolma_1b",
-        help="Diretório do modelo local a usar no tokenizer. O padrão do módulo é ./olmo_dolma_1b.",
+        default="./olmo_dolma_480m",
+        help="Diretório do modelo local a usar no tokenizer. O padrão do módulo é ./olmo_dolma_480m.",
     )
     parser.add_argument(
         "--max-files",
@@ -76,6 +88,13 @@ def main() -> None:
     modelo_resolvido = resolver_modelo(args.model)
     print(f"Carregando tokenizer do modelo: {modelo_resolvido}")
     tokenizer = AutoTokenizer.from_pretrained(modelo_resolvido, trust_remote_code=True)
+
+    caminho_modelo = Path(modelo_resolvido)
+    print(f"Vocabulário do tokenizer: {len(tokenizer):,} tokens")
+
+    tokens_registrados = ler_tokens_registrados(caminho_modelo)
+    if tokens_registrados is not None:
+        print(f"Tokens registrados no treinamento: {tokens_registrados:,}")
 
     arquivos = listar_arquivos(args.dataset_dir, args.pattern)
     if args.max_files is not None:

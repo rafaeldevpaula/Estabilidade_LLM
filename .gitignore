@@ -1,15 +1,54 @@
+# Secrets and local configuration
 .env
+.env.*
+!.env.example
+
+# Python environments and caches
 .venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-dolma/
-dolma_data/
-dolma_tokens/
+# Large datasets and downloaded data
+/dados/dolma/
+/dolma/
+/dolma_data/
+/dolma_tokens/
+*.jsonl
+*.parquet
+*.arrow
+*.tar
+*.tar.gz
+*.zip
 
-olmo_*/
+# Local models, weights and checkpoints
+/modelos/
+/arquivo/
+/olmo_*/
+**/checkpoint-*/
 *.safetensors
 *.bin
 *.pt
 *.pth
+*.ckpt
+*.onnx
 
-__pycache__/
-*.pyc
+# Generated experiment results and plots
+/resultados/
+/resultados_avaliacao/
+/resultados_experimentos/
+*.png
+*.jpg
+*.jpeg
+
+# Local tooling and operating-system files
+.vscode/*
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db

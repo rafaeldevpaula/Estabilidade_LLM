@@ -14,7 +14,7 @@ if not HF_TOKEN:
 REPO_ID = "allenai/dolma"
 VERSION = "v1_6-sample"
 TARGET_TOKENS = 80_000_000
-OUTPUT_DIR = "dolma_tokens"
+OUTPUT_DIR = "dados/dolma"
 MANIFEST_FILE = os.path.join(OUTPUT_DIR, "urls_usadas.json")
 TOKENIZER_ID = "allenai/OLMo-1B-hf"
 

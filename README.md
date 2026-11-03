@@ -4,12 +4,20 @@ Projeto de experimentação com modelos de linguagem OLMo, dados Dolma e pergunt
 
 ## Estrutura principal
 
+- `dados/dolma/`: arquivos de texto e manifesto do Dolma.
+- `dados/squad/`: perguntas de treinamento e paráfrases de teste.
+- `modelos/base/`: modelos base e checkpoints do pré-treinamento.
+- `modelos/experimentos/`: modelos gerados pelos experimentos ativos.
+- `arquivo/experimentos_antigos/`: modelos de experimentos anteriores, preservados sem participar dos testes atuais.
+- `resultados/`: métricas, gráficos e dados de cada rodada.
 - `download_data.py`: baixa amostras do Dolma usando o Hugging Face Hub.
 - `treinar_olmo_v2.py`: treina ou continua o modelo com arquivos de texto do Dolma.
 - `main.py`: carrega `olmo_dolma_480m` e gera uma resposta para um prompt.
-- `treinamento_perguntas.py`: carrega 500 perguntas do SQuAD, treina respostas curtas e testa paráfrases preenchidas no JSON.
-- `squad_perguntas_treinamento.json`: perguntas, respostas esperadas e até cinco paráfrases por pergunta.
+- `treinamento_perguntas.py`: carrega 500 perguntas do SQuAD, treina respostas curtas e salva o modelo.
+- `testar_parafrases.py`: carrega o modelo treinado e testa as paráfrases separadamente.
 - `verificador_tokens.py`: conta tokens nos arquivos do Dolma e informa o vocabulário e os tokens registrados do modelo.
+
+Os scripts continuam na raiz para facilitar a execução, mas dados, modelos e resultados ficam separados por finalidade.
 
 ## Requisitos
 
@@ -42,7 +50,7 @@ Não publique esse arquivo. Ele já está incluído no `.gitignore`.
 O modelo principal esperado pelos scripts fica em:
 
 ```text
-olmo_dolma_480m/
+modelos/base/olmo_dolma_480m/
 ```
 
 Os arquivos de pesos são grandes e estão excluídos do Git pelo `.gitignore`. Portanto, cada máquina precisa ter o modelo localmente ou usar um caminho alternativo nos scripts.
@@ -55,7 +63,7 @@ Para baixar um novo lote de dados:
 python download_data.py
 ```
 
-Os arquivos serão salvos em `dolma_tokens/`. O script usa o token definido em `.env` e mantém um manifesto para evitar repetir URLs já utilizadas.
+Os arquivos serão salvos em `dados/dolma/`. O script usa o token definido em `.env` e mantém um manifesto para evitar repetir URLs já utilizadas.
 
 ## Treinar com Dolma
 
@@ -63,7 +71,7 @@ Os arquivos serão salvos em `dolma_tokens/`. O script usa o token definido em `
 python treinar_olmo_v2.py
 ```
 
-O treinamento usa os arquivos disponíveis em `dolma_tokens/` e salva o modelo em `olmo_dolma_480m/`. O estado do treinamento é registrado em `treinamento_estado.json`.
+O treinamento usa os arquivos disponíveis em `dados/dolma/` e salva o modelo em `modelos/base/olmo_dolma_480m/`. O estado do treinamento é registrado dentro da pasta do modelo.
 
 ## Treinar com perguntas do SQuAD
 
@@ -73,9 +81,21 @@ O script baixa o SQuAD v1.1 do Hugging Face e seleciona 500 perguntas com respos
 python treinamento_perguntas.py
 ```
 
-O modelo treinado é salvo em `olmo_squad/`.
+O script treina três cenários de 20 épocas, variando apenas o learning rate (`1e-5`, `5e-5` e `1e-4`). Eles são treinados separadamente a partir de `modelos/base/olmo_dolma_480m/` e salvos em `modelos/experimentos/learning_rate/20_epocas_lr_1e-5/`, `modelos/experimentos/learning_rate/20_epocas_lr_5e-5/` e `modelos/experimentos/learning_rate/20_epocas_lr_1e-4/`.
 
-Antes ou depois de executar o treinamento, edite `squad_perguntas_treinamento.json` e preencha os cinco campos `paraphrases` de cada questão. Depois do treinamento, o script consulta as paráfrases preenchidas e mostra a resposta gerada e o gabarito.
+As perguntas de treinamento e teste ficam em `dados/squad/`, separadas entre si. Depois de treinar os três cenários, o próprio `treinamento_perguntas.py` carrega cada modelo final e testa as paráfrases, mostrando a resposta gerada e o gabarito.
+
+A avaliação considera correta tanto uma resposta igual ao gabarito quanto uma resposta que contenha o gabarito como expressão completa. Por exemplo, `Paris, France` é considerado correto para o gabarito `Paris`.
+
+Os resultados da comparação entre os modelos são salvos em `resultados/learning_rate/`, nos arquivos CSV, JSON e gráficos. A avaliação também calcula uma curva ROC usando a confiança média do modelo nos tokens da resposta esperada, salva a AUC em `comparacao_acertos_erros.json` e gera `curva_roc.json` e `curva_roc.png`. Os resultados do treinamento ficam no mesmo diretório, junto das métricas da rodada.
+
+Na curva ROC, o rótulo positivo é uma resposta considerada correta pelo critério textual atual, e o escore é a confiança média do modelo na resposta esperada. A AUC mede o quanto esse escore consegue ordenar respostas corretas acima das incorretas; ela não substitui a precisão das respostas geradas.
+
+Para executar somente o teste depois que o modelo estiver treinado:
+
+```powershell
+python testar_parafrases.py
+```
 
 ## Gerar uma resposta
 
@@ -83,7 +103,7 @@ Antes ou depois de executar o treinamento, edite `squad_perguntas_treinamento.js
 python main.py
 ```
 
-Esse comando usa o modelo em `olmo_dolma_480m/` e executa o prompt definido em `main.py`.
+Esse comando usa o modelo em `modelos/base/olmo_dolma_480m/` e executa o prompt definido em `main.py`.
 
 ## Contar tokens
 
@@ -102,7 +122,7 @@ python verificador_tokens.py --max-files 1
 Também é possível indicar outro modelo ou diretório de dados:
 
 ```powershell
-python verificador_tokens.py --model ./olmo_dolma_480m --dataset-dir ./dolma_tokens
+python verificador_tokens.py --model ./modelos/base/olmo_dolma_480m --dataset-dir ./dados/dolma
 ```
 
 O verificador informa:

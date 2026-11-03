@@ -6,7 +6,7 @@ from transformers import AutoTokenizer
 
 
 def resolver_modelo(modelo: str | None) -> str:
-    modelo_padrao = "./olmo_dolma_480m"
+    modelo_padrao = "./modelos/base/olmo_dolma_480m"
 
     if modelo:
         candidato = modelo
@@ -64,7 +64,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset-dir",
         type=Path,
-        default=Path("dolma_tokens"),
+        default=Path("dados/dolma"),
         help="Diretório contendo os arquivos .txt do dataset.",
     )
     parser.add_argument(
@@ -74,8 +74,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--model",
-        default="./olmo_dolma_480m",
-        help="Diretório do modelo local a usar no tokenizer. O padrão do módulo é ./olmo_dolma_480m.",
+        default="./modelos/base/olmo_dolma_480m",
+        help="Diretório do modelo local a usar no tokenizer.",
     )
     parser.add_argument(
         "--max-files",
